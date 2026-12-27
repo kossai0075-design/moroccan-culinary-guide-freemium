@@ -6,7 +6,7 @@ from gtts import gTTS
 
 # Page configuration
 st.set_page_config(
-    page_title="Moroccan Culinary & Tea AI Guide Developed by Professor Hicham KOSSAI",
+    page_title="Moroccan Culinary & Tea AI Guide",
     page_icon="🍲",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -106,7 +106,7 @@ Keep the tone friendly, vivid, and structured so it sounds great both when read 
 def generate_response_and_audio(prompt_text):
     with st.spinner("Preparing your recipe, cultural story & English audio guide..."):
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": prompt_text}
@@ -139,28 +139,28 @@ dishes = [
     {
         "title": "Sahrawi Mint Tea Ceremony",
         "subtitle": "🎁 FREE PREVIEW • Desert Hospitality & The Three Glasses",
-        "image": os.path.join(BASE_DIR, "images", "atay.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "sahrawi_tea.png"),
         "is_free": True,
         "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and step-by-step preparation."
     },
     {
         "title": "Royal Friday Couscous",
         "subtitle": "🔒 VIP • Seven-Vegetable & Lamb Tradition",
-        "image": os.path.join(BASE_DIR, "images", "coscos.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "couscous.png"),
         "is_free": False,
         "prompt": "Tell me the full cultural story, ingredients, and step-by-step recipe for traditional Moroccan Seven-Vegetable Couscous."
     },
     {
         "title": "Marrakchi Tanjia",
         "subtitle": "🔒 VIP • Slow-Cooked Clay Amphora Specialty",
-        "image": os.path.join(BASE_DIR, "images", "tanjiya.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "tanjia.png"),
         "is_free": False,
         "prompt": "Tell me the full cultural story of Marrakchi Tanjia (including the Farnatchi wood-fired oven tradition), ingredients, and step-by-step recipe."
     },
     {
         "title": "Traditional Moroccan Harira",
         "subtitle": "🔒 VIP • Velvety Tomato, Lentil & Chickpea Soup",
-        "image": os.path.join(BASE_DIR, "images", "harira.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "harira.png"),
         "is_free": False,
         "prompt": "Tell me the full cultural story, ingredients, and step-by-step recipe for authentic Moroccan Harira soup and how it is served with dates and Chebakia."
     }
