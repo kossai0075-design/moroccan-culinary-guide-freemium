@@ -9,7 +9,7 @@ import edge_tts
 
 # Page configuration
 st.set_page_config(
-    page_title="Moroccan Culinary & Tea AI Guide Developed by prof Hicham KOSSAI ",
+    page_title="Moroccan Culinary & Tea AI Guide",
     page_icon="🍲",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -95,7 +95,7 @@ st.markdown("<p class='sub-header'>Interactive Step-by-Step Moroccan Cooking Gui
 
 # --- TOP ACCESS BAR (For Buyers & Visitors) ---
 if st.session_state.authenticated:
-    st.success("🌟 **VIP Full Access Unlocked!** Enjoy unlimited interactive recipes, step-by-step videos, and AI Chef questions.")
+    st.success("🌟 **VIP Full Access Unlocked!** Enjoy unlimited interactive recipes, cooking videos, and AI Chef questions.")
 else:
     with st.expander("🔑 Already bought the Full Guide on Gumroad? Enter Access Code here"):
         col_code, col_btn = st.columns([3, 1])
@@ -161,7 +161,7 @@ def parse_json_safely(raw_text):
     return json.loads(cleaned)
 
 def generate_structured_recipe(prompt_text, dish_id="custom"):
-    with st.spinner("Preparing your interactive step-by-step cooking guide..."):
+    with st.spinner("Preparing your interactive cooking guide..."):
         response = client.chat.completions.create(
             model="openai/gpt-oss-120b",
             messages=[
@@ -202,49 +202,41 @@ st.subheader("✨ Featured Moroccan Classics")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# Map step videos per dish_id and step_number:
-# Put short MP4 videos in: videos/<dish_id>_step1.mp4, videos/<dish_id>_step2.mp4, etc.
-# Or put a fallback YouTube URL in "fallback_video_url" if local MP4 files are not uploaded yet.
+# One merged 20-second video per dish in videos/<dish_id>.mp4 (e.g. videos/tea.mp4)
 dishes = [
     {
         "id": "tea",
         "title": "Sahrawi Mint Tea Ceremony",
         "subtitle": "🎁 FREE PREVIEW • Desert Hospitality & The Three Glasses",
-        "image": os.path.join(BASE_DIR, "images", "atay.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "sahrawi_tea.png"),
         "is_free": True,
-        "fallback_video_url": "",
-        "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and 4 clear preparation steps."
+        "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and 4 clear preparation steps: Step 1 rinsing green tea leaves, Step 2 adding fresh mint and sugar, Step 3 simmering over charcoal, Step 4 high pouring for foam."
     },
     {
         "id": "couscous",
         "title": "Royal Friday Couscous",
         "subtitle": "🔒 VIP • Seven-Vegetable & Lamb Tradition",
-        "image": os.path.join(BASE_DIR, "images", "coscos.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "couscous.png"),
         "is_free": False,
-        "fallback_video_url": "",
-        "prompt": "Give the cultural story, ingredients, and 4 clear step-by-step preparation stages for traditional Moroccan Seven-Vegetable Couscous."
+        "prompt": "Give the cultural story, ingredients, and 4 clear step-by-step preparation stages for traditional Moroccan Seven-Vegetable Couscous: Step 1 searing lamb with onions and spices, Step 2 simmering seven vegetables and chickpeas, Step 3 steaming and fluffing couscous grains, Step 4 plating on a traditional ceramic platter."
     },
     {
         "id": "tanjia",
         "title": "Marrakchi Tanjia",
         "subtitle": "🔒 VIP • Slow-Cooked Clay Amphora Specialty",
-        "image": os.path.join(BASE_DIR, "images", "tanjiya.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "tanjia.png"),
         "is_free": False,
-        "fallback_video_url": "",
-        "prompt": "Give the cultural story of Marrakchi Tanjia (including the Farnatchi wood-fired oven tradition), ingredients, and 4 clear preparation steps."
+        "prompt": "Give the cultural story of Marrakchi Tanjia (including the Farnatchi wood-fired oven tradition), ingredients, and 4 clear preparation steps: Step 1 filling the clay amphora with beef, preserved lemon, saffron, and smen, Step 2 sealing the jar with parchment paper and twine, Step 3 slow-cooking in Farnatchi embers, Step 4 pouring the tender meat onto a serving platter."
     },
     {
         "id": "harira",
         "title": "Traditional Moroccan Harira",
         "subtitle": "🔒 VIP • Velvety Tomato, Lentil & Chickpea Soup",
-        "image": os.path.join(BASE_DIR, "images", "harira.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "harira.png"),
         "is_free": False,
-        "fallback_video_url": "",
-        "prompt": "Give the cultural story, ingredients, and 4 clear preparation steps for authentic Moroccan Harira soup served with dates and Chebakia."
+        "prompt": "Give the cultural story, ingredients, and 4 clear preparation steps for authentic Moroccan Harira soup: Step 1 simmering tomatoes, lentils, chickpeas, and fresh herbs, Step 2 thickening with tadouira and vermicelli noodles, Step 3 finishing with smen and fresh cilantro, Step 4 serving in traditional bowls with dates and Chebakia."
     }
 ]
-
-dish_lookup = {d["id"]: d for d in dishes}
 
 col1, col2 = st.columns(2)
 for idx, dish in enumerate(dishes):
@@ -299,6 +291,12 @@ if st.session_state.current_recipe_data:
     st.divider()
     st.markdown(f"## 🍽️ {st.session_state.current_title}")
     
+    # 0. Single Merged Cooking Video (20s covering Steps 1 to 4)
+    single_video_path = os.path.join(BASE_DIR, "videos", f"{dish_id}.mp4")
+    if os.path.exists(single_video_path):
+        st.markdown("### 🎬 Watch the Full Preparation Video")
+        st.video(single_video_path, autoplay=True, loop=True, muted=True)
+    
     # 1. Cultural Story & Audio Intro
     st.markdown("### 📜 Cultural Story & Insider Tip")
     if st.session_state.intro_audio:
@@ -318,12 +316,12 @@ if st.session_state.current_recipe_data:
         for i, item in enumerate(ingredients):
             ing_cols[i % 2].markdown(f"- {item}")
     
-    # 3. Interactive Step-by-Step Preparation with Video & Individual Step Audio
+    # 3. Interactive Step-by-Step Preparation with Individual Step Audio
     steps = recipe.get("steps", [])
     if steps:
-        st.markdown("### 👨‍🍳 Step-by-Step Preparation (Video & Voice)")
-        for step in steps:
-            s_num = step.get("step_number", 1)
+        st.markdown("### 👨‍🍳 Step-by-Step Preparation Guide")
+        for idx_step, step in enumerate(steps):
+            s_num = step.get("step_number", idx_step + 1)
             s_title = step.get("step_title", f"Step {s_num}")
             s_text = step.get("instruction", "")
             
@@ -334,17 +332,6 @@ if st.session_state.current_recipe_data:
                 <p>{s_text}</p>
             </div>
             """, unsafe_allow_html=True)
-            
-            # Check for step video: videos/<dish_id>_step<s_num>.mp4 (or .gif)
-            mp4_path = os.path.join(BASE_DIR, "videos", f"{dish_id}_step{s_num}.mp4")
-            gif_path = os.path.join(BASE_DIR, "videos", f"{dish_id}_step{s_num}.gif")
-            
-            if os.path.exists(mp4_path):
-                st.video(mp4_path, autoplay=True, loop=True, muted=True)
-            elif os.path.exists(gif_path):
-                st.image(gif_path, use_container_width=True)
-            elif dish_id in dish_lookup and dish_lookup[dish_id].get("fallback_video_url"):
-                st.video(dish_lookup[dish_id]["fallback_video_url"])
             
             # Step Audio Button / Player
             audio_key = f"{dish_id}_step_{s_num}"
