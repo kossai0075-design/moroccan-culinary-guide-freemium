@@ -210,7 +210,7 @@ dishes = [
         "id": "tea",
         "title": "Sahrawi Mint Tea Ceremony",
         "subtitle": "🎁 FREE PREVIEW • Desert Hospitality & The Three Glasses",
-        "image": os.path.join(BASE_DIR, "images", atay.jpeg"),
+        "image": os.path.join(BASE_DIR, "images", "atay.jpeg"),
         "is_free": True,
         "fallback_video_url": "",
         "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and 4 clear preparation steps."
