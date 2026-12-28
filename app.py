@@ -9,7 +9,7 @@ import edge_tts
 
 # Page configuration
 st.set_page_config(
-    page_title="Moroccan Culinary & Tea AI Guide",
+    page_title="Moroccan Culinary & Tea AI Guide Developed by prof Hicham KOSSAI ",
     page_icon="🍲",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -210,7 +210,7 @@ dishes = [
         "id": "tea",
         "title": "Sahrawi Mint Tea Ceremony",
         "subtitle": "🎁 FREE PREVIEW • Desert Hospitality & The Three Glasses",
-        "image": os.path.join(BASE_DIR, "images", "sahrawi_tea.png"),
+        "image": os.path.join(BASE_DIR, "images", atay.jpeg"),
         "is_free": True,
         "fallback_video_url": "",
         "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and 4 clear preparation steps."
@@ -219,7 +219,7 @@ dishes = [
         "id": "couscous",
         "title": "Royal Friday Couscous",
         "subtitle": "🔒 VIP • Seven-Vegetable & Lamb Tradition",
-        "image": os.path.join(BASE_DIR, "images", "couscous.png"),
+        "image": os.path.join(BASE_DIR, "images", "coscos.jpeg"),
         "is_free": False,
         "fallback_video_url": "",
         "prompt": "Give the cultural story, ingredients, and 4 clear step-by-step preparation stages for traditional Moroccan Seven-Vegetable Couscous."
@@ -228,7 +228,7 @@ dishes = [
         "id": "tanjia",
         "title": "Marrakchi Tanjia",
         "subtitle": "🔒 VIP • Slow-Cooked Clay Amphora Specialty",
-        "image": os.path.join(BASE_DIR, "images", "tanjia.png"),
+        "image": os.path.join(BASE_DIR, "images", "tanjiya.jpeg"),
         "is_free": False,
         "fallback_video_url": "",
         "prompt": "Give the cultural story of Marrakchi Tanjia (including the Farnatchi wood-fired oven tradition), ingredients, and 4 clear preparation steps."
@@ -237,7 +237,7 @@ dishes = [
         "id": "harira",
         "title": "Traditional Moroccan Harira",
         "subtitle": "🔒 VIP • Velvety Tomato, Lentil & Chickpea Soup",
-        "image": os.path.join(BASE_DIR, "images", "harira.png"),
+        "image": os.path.join(BASE_DIR, "images", "harira.jpeg"),
         "is_free": False,
         "fallback_video_url": "",
         "prompt": "Give the cultural story, ingredients, and 4 clear preparation steps for authentic Moroccan Harira soup served with dates and Chebakia."
