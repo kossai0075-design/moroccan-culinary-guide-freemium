@@ -9,7 +9,7 @@ import edge_tts
 
 # Page configuration
 st.set_page_config(
-    page_title="Moroccan Culinary & Tea AI Guide",
+    page_title="Moroccan Culinary & Tea AI Guide Developed by Prof Hicham KOSSAI at EL KENDI SCHOOL",
     page_icon="🍲",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -208,7 +208,7 @@ dishes = [
         "id": "tea",
         "title": "Sahrawi Mint Tea Ceremony",
         "subtitle": "🎁 FREE PREVIEW • Desert Hospitality & The Three Glasses",
-        "image": os.path.join(BASE_DIR, "images", "sahrawi_tea.png"),
+        "image": os.path.join(BASE_DIR, "images", "atay.jpeg"),
         "is_free": True,
         "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and 4 clear preparation steps: Step 1 rinsing green tea leaves, Step 2 adding fresh mint and sugar, Step 3 simmering over charcoal, Step 4 high pouring for foam."
     },
@@ -216,7 +216,7 @@ dishes = [
         "id": "couscous",
         "title": "Royal Friday Couscous",
         "subtitle": "🔒 VIP • Seven-Vegetable & Lamb Tradition",
-        "image": os.path.join(BASE_DIR, "images", "couscous.png"),
+        "image": os.path.join(BASE_DIR, "images", "coscos.jpeg"),
         "is_free": False,
         "prompt": "Give the cultural story, ingredients, and 4 clear step-by-step preparation stages for traditional Moroccan Seven-Vegetable Couscous: Step 1 searing lamb with onions and spices, Step 2 simmering seven vegetables and chickpeas, Step 3 steaming and fluffing couscous grains, Step 4 plating on a traditional ceramic platter."
     },
@@ -224,7 +224,7 @@ dishes = [
         "id": "tanjia",
         "title": "Marrakchi Tanjia",
         "subtitle": "🔒 VIP • Slow-Cooked Clay Amphora Specialty",
-        "image": os.path.join(BASE_DIR, "images", "tanjia.png"),
+        "image": os.path.join(BASE_DIR, "images", "tanjiya.jpeg"),
         "is_free": False,
         "prompt": "Give the cultural story of Marrakchi Tanjia (including the Farnatchi wood-fired oven tradition), ingredients, and 4 clear preparation steps: Step 1 filling the clay amphora with beef, preserved lemon, saffron, and smen, Step 2 sealing the jar with parchment paper and twine, Step 3 slow-cooking in Farnatchi embers, Step 4 pouring the tender meat onto a serving platter."
     },
@@ -232,7 +232,7 @@ dishes = [
         "id": "harira",
         "title": "Traditional Moroccan Harira",
         "subtitle": "🔒 VIP • Velvety Tomato, Lentil & Chickpea Soup",
-        "image": os.path.join(BASE_DIR, "images", "harira.png"),
+        "image": os.path.join(BASE_DIR, "images", "harira.jpeg"),
         "is_free": False,
         "prompt": "Give the cultural story, ingredients, and 4 clear preparation steps for authentic Moroccan Harira soup: Step 1 simmering tomatoes, lentils, chickpeas, and fresh herbs, Step 2 thickening with tadouira and vermicelli noodles, Step 3 finishing with smen and fresh cilantro, Step 4 serving in traditional bowls with dates and Chebakia."
     }
