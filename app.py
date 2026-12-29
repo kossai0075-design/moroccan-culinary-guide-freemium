@@ -1,350 +1,309 @@
-import io
-import os
-import re
-import json
-import asyncio
 import streamlit as st
-from openai import OpenAI
+import os
+import asyncio
 import edge_tts
+from groq import Groq
 
-# Page configuration
 st.set_page_config(
-    page_title="Moroccan Culinary & Tea AI Guide Developed by Prof Hicham KOSSAI at EL KENDI SCHOOL",
-    page_icon="🍲",
-    layout="centered",
-    initial_sidebar_state="collapsed"
+    page_title="Sahrawi Mint Tea AI Guide — Starter Edition",
+    page_icon="🫖",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Custom CSS
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+api_key = None
+if "GROQ_API_KEY" in st.secrets:
+    api_key = st.secrets["GROQ_API_KEY"]
+elif os.environ.get("GROQ_API_KEY"):
+    api_key = os.environ.get("GROQ_API_KEY")
+
+client = Groq(api_key=api_key) if api_key else None
+
 st.markdown("""
 <style>
     .main-header {
+        background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 50%, #9b2226 100%);
+        padding: 2rem;
+        border-radius: 15px;
+        color: white;
         text-align: center;
-        color: #8B261D;
-        font-family: 'Georgia', serif;
-    }
-    .sub-header {
-        text-align: center;
-        color: #4A4A4A;
-        font-size: 1.05rem;
-        margin-bottom: 1.2rem;
-    }
-    .dish-card {
-        background-color: #FAF6F0;
-        padding: 18px;
-        border-radius: 10px;
-        border-left: 5px solid #C1440E;
-        margin-bottom: 15px;
-        color: #1F1F1F;
+        margin-bottom: 2rem;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.15);
     }
     .step-card {
-        background-color: #FFFFFF;
-        padding: 16px;
+        background-color: #fdf8f2;
+        border-left: 5px solid #d4a373;
+        padding: 1.2rem;
         border-radius: 10px;
-        border: 1px solid #E6D8C8;
-        border-left: 5px solid #2E7D32;
-        margin-bottom: 14px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+        margin-bottom: 1rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        color: #2b2d42;
     }
-    .step-badge {
-        display: inline-block;
-        background-color: #C1440E;
-        color: white;
-        padding: 3px 10px;
-        border-radius: 15px;
-        font-size: 0.85rem;
+    .step-title {
+        color: #9b2226;
         font-weight: bold;
-        margin-bottom: 8px;
+        font-size: 1.15rem;
+        margin-bottom: 0.4rem;
     }
-    .upgrade-banner {
-        background-color: #FFF3E0;
-        border: 2px dashed #C1440E;
-        padding: 16px;
-        border-radius: 10px;
+    .locked-card {
+        background-color: #f8f9fa;
+        border: 2px dashed #adb5bd;
+        padding: 2rem;
+        border-radius: 12px;
         text-align: center;
-        margin-top: 15px;
-        margin-bottom: 15px;
+        margin-top: 1rem;
+    }
+    .starter-badge {
+        background-color: #e9c46a;
+        color: #264653;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 0.85rem;
+        display: inline-block;
+        margin-bottom: 0.5rem;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# Session states initialization
-if "authenticated" not in st.session_state:
-    st.session_state.authenticated = False
-if "free_questions_used" not in st.session_state:
-    st.session_state.free_questions_used = 0
-if "current_recipe_data" not in st.session_state:
-    st.session_state.current_recipe_data = None
-if "current_dish_id" not in st.session_state:
-    st.session_state.current_dish_id = None
-if "current_title" not in st.session_state:
-    st.session_state.current_title = None
-if "step_audios" not in st.session_state:
-    st.session_state.step_audios = {}
-if "intro_audio" not in st.session_state:
-    st.session_state.intro_audio = None
-
-# Configuration from Secrets
-api_key = st.secrets.get("GROQ_API_KEY", st.secrets.get("OPENAI_API_KEY", ""))
-expected_code = st.secrets.get("ACCESS_CODE", "MARRAKECH2026")
-gumroad_url = st.secrets.get("GUMROAD_URL", "https://gumroad.com")
-
-# --- HEADER ---
-st.markdown("<h1 class='main-header'>🇲🇦 Your Pocket Moroccan Chef</h1>", unsafe_allow_html=True)
-st.markdown("<p class='sub-header'>Interactive Step-by-Step Moroccan Cooking Guide with Video & Natural English Voice.</p>", unsafe_allow_html=True)
-
-# --- TOP ACCESS BAR (For Buyers & Visitors) ---
-if st.session_state.authenticated:
-    st.success("🌟 **VIP Full Access Unlocked!** Enjoy unlimited interactive recipes, cooking videos, and AI Chef questions.")
-else:
-    with st.expander("🔑 Already bought the Full Guide on Gumroad? Enter Access Code here"):
-        col_code, col_btn = st.columns([3, 1])
-        with col_code:
-            code_input = st.text_input("Access Code:", type="password", label_visibility="collapsed", placeholder="Enter your Gumroad Access Code...")
-        with col_btn:
-            if st.button("Unlock VIP", use_container_width=True):
-                if code_input.strip() == expected_code:
-                    st.session_state.authenticated = True
-                    st.rerun()
-                else:
-                    st.error("Invalid code.")
-
-if not api_key:
-    st.warning("⚠️ API key is not configured yet. Please add GROQ_API_KEY (or OPENAI_API_KEY) in Streamlit Secrets.")
-    st.stop()
-
-# Connect to Groq using OpenAI-compatible client
-client = OpenAI(
-    base_url="https://api.groq.com/openai/v1",
-    api_key=api_key
-)
-
-SYSTEM_PROMPT = """
-You are a warm, knowledgeable Moroccan master chef and cultural storyteller speaking to foreign tourists in clear, engaging English.
-You MUST respond ONLY with a valid JSON object (no markdown fences, no extra text outside JSON) using this exact structure:
-{
-  "cultural_story": "A captivating 3-4 sentence story about the origin, traditions, and cultural meaning of the dish.",
-  "ingredients": ["Ingredient 1 with exact measurement", "Ingredient 2", "..."],
-  "steps": [
-    {
-      "step_number": 1,
-      "step_title": "Short action title (e.g., Rinsing the Green Tea)",
-      "instruction": "Clear, vivid, natural spoken-style instruction for this step (2-3 sentences)."
+LANGUAGES = {
+    "English": {
+        "code": "en",
+        "voice": "en-US-AndrewNeural",
+        "listen_label": "Listen to Step",
+        "story_title": "📜 Cultural Heritage & Story",
+        "ing_title": "🧺 Authentic Ingredients",
+        "steps_title": "👨‍🍳 Step-by-Step Preparation",
+        "chat_title": "💬 Ask the Sahrawi Tea Master AI",
+        "chat_placeholder": "Ask anything about Sahrawi tea etiquette or traditions...",
+        "upgrade_title": "🔒 Locked in Starter Edition — Unlock in Full Pro Edition ($17)",
+        "upgrade_desc": "Upgrade to the Full Pro Edition to unlock Royal Seven-Vegetable Friday Couscous, Marrakchi Tanjia, Traditional Harira Soup, HD videos for all dishes, and downloadable recipe cards!"
+    },
+    "Français": {
+        "code": "fr",
+        "voice": "fr-FR-HenriNeural",
+        "listen_label": "Écouter l'étape",
+        "story_title": "📜 Patrimoine Culturel & Histoire",
+        "ing_title": "🧺 Ingrédients Authentiques",
+        "steps_title": "👨‍🍳 Préparation Étape par Étape",
+        "chat_title": "💬 Demandez au Maître du Thé Sahraoui IA",
+        "chat_placeholder": "Posez vos questions sur le rituel du thé sahraoui...",
+        "upgrade_title": "🔒 Verrouillé dans l'édition Starter — Débloquez l'édition Pro (17$)",
+        "upgrade_desc": "Passez à l'édition Full Pro pour débloquer le Couscous Royal aux 7 Légumes, la Tanjia Marrakchie, la Harira traditionnelle, les vidéos HD et les fiches recettes téléchargeables !"
+    },
+    "Español": {
+        "code": "es",
+        "voice": "es-ES-AlvaroNeural",
+        "listen_label": "Escuchar paso",
+        "story_title": "📜 Patrimonio Cultural e Historia",
+        "ing_title": "🧺 Ingredientes Auténticos",
+        "steps_title": "👨‍🍳 Preparación Paso a Paso",
+        "chat_title": "💬 Pregunta al Maestro del Té Saharaui IA",
+        "chat_placeholder": "Pregunta sobre la ceremonia y tradición del té saharaui...",
+        "upgrade_title": "🔒 Bloqueado en la edición Starter — Desbloquea la edición Pro ($17)",
+        "upgrade_desc": "¡Actualiza a la edición Full Pro para desbloquear el Cuscús Real de 7 Verduras, la Tanjia de Marrakech, la sopa Harira tradicional, videos HD y tarjetas de recetas descargables!"
+    },
+    "العربية": {
+        "code": "ar",
+        "voice": "ar-MA-JamalNeural",
+        "listen_label": "استمع للخطوة",
+        "story_title": "📜 التراث الثقافي وقصة أتاي الصحراوي",
+        "ing_title": "🧺 المكونات الأصيلة",
+        "steps_title": "👨‍🍳 خطوات التحضير بالتفصيل",
+        "chat_title": "💬 اسأل خبير أتاي الصحراوي الذكي",
+        "chat_placeholder": "اسأل عن آداب وطقوس تحضير أتاي الصحراوي...",
+        "upgrade_title": "🔒 مقفل في النسخة الأساسية — افتح جميع الأطباق في النسخة الكاملة (17$)",
+        "upgrade_desc": "قم بالترقية إلى النسخة الكاملة (Full Pro Edition) لفتح الكسكس الملكي بالسبع خضار، الطنجية المراكشية، الحريرة التقليدية، الفيديوهات الكاملة، وبطاقات الوصفات القابلة للتحميل!"
     }
-  ],
-  "pronunciation_and_tip": "How to pronounce the Moroccan name phonetically and one insider tip for tourists in Morocco."
 }
-Create 4 clear, logical preparation steps in the "steps" array. Keep text natural and free of symbols or emojis so it sounds great when read aloud.
-"""
 
-def clean_text_for_speech(text):
-    text = re.sub(r'[^\w\s.,!?\'"-]', ' ', str(text))
-    text = re.sub(r'[#*_~`|><\\/-]+', ' ', text)
-    text = re.sub(r'\s+', ' ', text).strip()
-    return text
-
-async def synthesize_natural_voice(text, voice="en-US-AndrewMultilingualNeural"):
-    clean_speech = clean_text_for_speech(text)
-    communicate = edge_tts.Communicate(clean_speech, voice)
-    audio_buffer = io.BytesIO()
-    async for chunk in communicate.stream():
-        if chunk["type"] == "audio":
-            audio_buffer.write(chunk["data"])
-    audio_buffer.seek(0)
-    return audio_buffer.getvalue()
-
-def parse_json_safely(raw_text):
-    cleaned = raw_text.strip()
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
-        cleaned = re.sub(r"\s*```$", "", cleaned)
-    return json.loads(cleaned)
-
-def generate_structured_recipe(prompt_text, dish_id="custom"):
-    with st.spinner("Preparing your interactive cooking guide..."):
-        response = client.chat.completions.create(
-            model="openai/gpt-oss-120b",
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": prompt_text}
-            ],
-            temperature=0.6
-        )
-        raw_content = response.choices[0].message.content
-        try:
-            data = parse_json_safely(raw_content)
-        except Exception:
-            data = {
-                "cultural_story": raw_content,
-                "ingredients": [],
-                "steps": [{"step_number": 1, "step_title": "Preparation", "instruction": raw_content}],
-                "pronunciation_and_tip": ""
-            }
-        
-        st.session_state.current_recipe_data = data
-        st.session_state.current_dish_id = dish_id
-        st.session_state.step_audios = {}
-        
-        intro_text = f"{data.get('cultural_story', '')}. {data.get('pronunciation_and_tip', '')}"
-        st.session_state.intro_audio = asyncio.run(synthesize_natural_voice(intro_text))
-
-def show_upgrade_prompt(reason_text):
-    st.markdown(f"""
-    <div class='upgrade-banner'>
-        <h4>🔒 {reason_text}</h4>
-        <p>Unlock <strong>Royal Friday Couscous</strong>, <strong>Marrakchi Tanjia</strong>, <strong>Traditional Harira</strong>, and <strong>unlimited AI Chef questions</strong> with step-by-step videos & voice!</p>
-    </div>
-    """, unsafe_allow_html=True)
-    st.link_button("🛒 Get Instant VIP Access Code on Gumroad", gumroad_url, type="primary", use_container_width=True)
-
-# --- FEATURED DISHES GALLERY (1 Free Preview + 3 VIP Locked) ---
-st.subheader("✨ Featured Moroccan Classics")
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-# One merged 20-second video per dish in videos/<dish_id>.mp4 (e.g. videos/tea.mp4)
-dishes = [
-    {
-        "id": "tea",
-        "title": "Sahrawi Mint Tea Ceremony",
-        "subtitle": "🎁 FREE PREVIEW • Desert Hospitality & The Three Glasses",
-        "image": os.path.join(BASE_DIR, "images", "atay.jpeg"),
-        "is_free": True,
-        "prompt": "Explain the authentic Sahrawi Moroccan tea ceremony (Atay Sahraoui), the meaning of the three glasses, the high pour for foam, and 4 clear preparation steps: Step 1 rinsing green tea leaves, Step 2 adding fresh mint and sugar, Step 3 simmering over charcoal, Step 4 high pouring for foam."
+TEA_DATA = {
+    "name": {
+        "English": "Sahrawi Mint Tea Ceremony (Atay)",
+        "Français": "Cérémonie du Thé Sahraoui (Atay)",
+        "Español": "Ceremonia del Té Saharaui (Atay)",
+        "العربية": "طقوس تحضير أتاي الصحراوي الأصيل"
     },
-    {
-        "id": "couscous",
-        "title": "Royal Friday Couscous",
-        "subtitle": "🔒 VIP • Seven-Vegetable & Lamb Tradition",
-        "image": os.path.join(BASE_DIR, "images", "coscos.jpeg"),
-        "is_free": False,
-        "prompt": "Give the cultural story, ingredients, and 4 clear step-by-step preparation stages for traditional Moroccan Seven-Vegetable Couscous: Step 1 searing lamb with onions and spices, Step 2 simmering seven vegetables and chickpeas, Step 3 steaming and fluffing couscous grains, Step 4 plating on a traditional ceramic platter."
+    "region": "Southern Sahara & Guelmim-Oued Noun",
+    "prep_time": "20 mins",
+    "image": os.path.join(BASE_DIR, "images", "sahrawi_tea.png"),
+    "video": os.path.join(BASE_DIR, "videos", "tea.mp4"),
+    "story": {
+        "English": "In the Moroccan Sahara, preparing tea is a sacred ritual of peace, patience, and generosity governed by the three 'Jims': Jama'a (good company), Jamr (glowing embers), and Jarr (taking one's time). Three glasses are always served: the first is as gentle as life, the second as strong as love, and the third as sweet as death.",
+        "Français": "Dans le Sahara marocain, la préparation du thé est un rituel sacré de paix, de patience et de générosité régi par les trois 'Jim' : Jama'a (la bonne compagnie), Jamr (les braises ardentes) et Jarr (prendre son temps). Trois verres sont toujours servis : le premier est doux comme la vie, le second fort comme l'amour, et le troisième sucré comme la mort.",
+        "Español": "En el Sáhara marroquí, preparar el té es un ritual sagrado de paz, paciencia y generosidad regido por las tres 'Jims': Jama'a (buena compañía), Jamr (brasas ardientes) y Jarr (tomarse su tiempo). Siempre se sirven tres vasos: el primero es suave como la vida, el segundo fuerte como el amor y el tercero dulce como la muerte.",
+        "العربية": "في الصحراء المغربية، يُعد تحضير الشاي طقساً مقدساً للسلام والصبر والكرم تحكمه الجيمات الثلاث: الجماعة، والجمر، والجرّ (التمهل). تُقدم دائماً ثلاثة كؤوس: الأول مرّ كالحياة، والثاني قوي كالحب، والثالث حلو كالموت."
     },
-    {
-        "id": "tanjia",
-        "title": "Marrakchi Tanjia",
-        "subtitle": "🔒 VIP • Slow-Cooked Clay Amphora Specialty",
-        "image": os.path.join(BASE_DIR, "images", "tanjiya.jpeg"),
-        "is_free": False,
-        "prompt": "Give the cultural story of Marrakchi Tanjia (including the Farnatchi wood-fired oven tradition), ingredients, and 4 clear preparation steps: Step 1 filling the clay amphora with beef, preserved lemon, saffron, and smen, Step 2 sealing the jar with parchment paper and twine, Step 3 slow-cooking in Farnatchi embers, Step 4 pouring the tender meat onto a serving platter."
+    "ingredients": {
+        "English": ["2 tbsp Chinese Gunpowder green tea (41022)", "1 large bunch of fresh Moroccan spearmint (Nana)", "3-4 cones or cubes of pure cane sugar", "500 ml spring water", "Glowing charcoal embers"],
+        "Français": ["2 c. à soupe de thé vert Gunpowder (41022)", "1 gros bouquet de menthe fraîche (Nana)", "3-4 morceaux de sucre de canne", "500 ml d'eau de source", "Braises de charbon de bois"],
+        "Español": ["2 cucharadas de té verde Gunpowder (41022)", "1 manojo grande de hierbabuena fresca (Nana)", "3-4 terrones de azúcar de caña", "500 ml de agua mineral", "Brasas de carbón vegetal"],
+        "العربية": ["ملعقتان كبيرتان من الشاي الأخضر (شعرة 41022)", "ربطة كبيرة من النعناع الطري", "3 إلى 4 قوالب من السكر", "500 مل من الماء العذب", "جمر الفحم المتوهج"]
     },
-    {
-        "id": "harira",
-        "title": "Traditional Moroccan Harira",
-        "subtitle": "🔒 VIP • Velvety Tomato, Lentil & Chickpea Soup",
-        "image": os.path.join(BASE_DIR, "images", "harira.jpeg"),
-        "is_free": False,
-        "prompt": "Give the cultural story, ingredients, and 4 clear preparation steps for authentic Moroccan Harira soup: Step 1 simmering tomatoes, lentils, chickpeas, and fresh herbs, Step 2 thickening with tadouira and vermicelli noodles, Step 3 finishing with smen and fresh cilantro, Step 4 serving in traditional bowls with dates and Chebakia."
+    "steps": {
+        "English": [
+            {"title": "STEP 1: Rinsing the tea", "desc": "Place the green tea in a teapot and pour a splash of boiling water over it, then quickly discard the water to wash away bitterness."},
+            {"title": "STEP 2: First infusion", "desc": "Add the measured water to the pot, bring it to a rolling boil, and let the tea steep for two minutes, allowing the leaves to release their deep colour."},
+            {"title": "STEP 3: Adding mint and sugar", "desc": "Stir in the fresh mint and sugar, then lift the pot high and pour a thin stream back into the pot, creating a frothy head that rises like desert sand."},
+            {"title": "STEP 4: Serving the three glasses", "desc": "Pour the tea from a height into three small glasses, starting with the strongest brew and ending with the sweetest, letting the foam settle on each cup as a sign of generosity."}
+        ],
+        "Français": [
+            {"title": "ÉTAPE 1 : Rinçage du thé", "desc": "Placez le thé vert dans la théière et versez un peu d'eau bouillante dessus, puis jetez rapidement cette eau pour éliminer l'amertume."},
+            {"title": "ÉTAPE 2 : Première infusion", "desc": "Ajoutez l'eau mesurée dans la théière, portez à ébullition et laissez infuser deux minutes pour que les feuilles libèrent leur couleur profonde."},
+            {"title": "ÉTAPE 3 : Ajout de la menthe et du sucre", "desc": "Incorporez la menthe fraîche et le sucre, puis levez la théière bien haut pour verser un fin filet et créer une mousse abondante comme le sable du désert."},
+            {"title": "ÉTAPE 4 : Service des trois verres", "desc": "Versez le thé de haut dans trois petits verres, en commençant par le plus fort et en terminant par le plus doux, en laissant la mousse couronner chaque verre en signe de générosité."}
+        ],
+        "Español": [
+            {"title": "PASO 1: Enjuague del té", "desc": "Coloque el té verde en la tetera y vierta un chorrito de agua hirviendo sobre él, luego deseche rápidamente el agua para eliminar el amargor."},
+            {"title": "PASO 2: Primera infusión", "desc": "Agregue el agua medida a la tetera, llévela a ebullición y deje reposar el té durante dos minutos para que las hojas liberen su color profundo."},
+            {"title": "PASO 3: Añadir menta y azúcar", "desc": "Incorpore la menta fresca y el azúcar, luego levante la tetera en alto y vierta un chorro fino para crear una espuma abundante como la arena del desierto."},
+            {"title": "PASO 4: Servir los tres vasos", "desc": "Vierta el té desde lo alto en tres vasos pequeños, comenzando por el más fuerte y terminando por el más dulce, dejando que la espuma corone cada taza como signo de generosidad."}
+        ],
+        "العربية": [
+            {"title": "الخطوة 1: تشليل الشاي", "desc": "ضع حبوب الشاي الأخضر في البراد واسكب عليها قليلاً من الماء المغلي، ثم تخلص من هذا الماء بسرعة لإزالة المرارة."},
+            {"title": "الخطوة 2: التخمير الأول على الجمر", "desc": "أضف الماء الكافي إلى البراد واتركه يغلي برفق لمدة دقيقتين حتى تطلق أوراق الشاي لونها الذهبي العميق."},
+            {"title": "الخطوة 3: إضافة النعناع والسكر والتكشاكش", "desc": "أضف النعناع الطري والسكر، ثم ارفع البراد عالياً واسكب خيطاً رفيعاً لتكوين رغوة كثيفة تعلو الكأس كرمال الصحراء."},
+            {"title": "الخطوة 4: تقديم الكؤوس الثلاثة", "desc": "اسكب الشاي من الأعلى في ثلاثة كؤوس صغيرة، مع ترك الرغوة البيضاء تتوج كل كأس كرمز للكرم والترحيب الصحراوي."}
+        ]
     }
-]
+}
 
-col1, col2 = st.columns(2)
-for idx, dish in enumerate(dishes):
-    target_col = col1 if idx % 2 == 0 else col2
-    with target_col:
-        if os.path.exists(dish["image"]):
-            st.image(dish["image"], use_container_width=True)
-        st.markdown(f"**{dish['title']}**  \n_{dish['subtitle']}_")
-        
-        can_access = dish["is_free"] or st.session_state.authenticated
-        btn_label = f"🎬 Free Taste: {dish['title']}" if dish["is_free"] else (
-            f"👨‍🍳 Cook Step-by-Step: {dish['title']}" if st.session_state.authenticated else f"🔒 Unlock {dish['title']}"
-        )
-        
-        if st.button(btn_label, key=f"btn_{idx}", use_container_width=True):
-            if can_access:
-                st.session_state.current_title = dish["title"]
-                generate_structured_recipe(dish["prompt"], dish_id=dish["id"])
-            else:
-                st.session_state.current_recipe_data = None
-                show_upgrade_prompt(f"{dish['title']} is part of the Full VIP Guide")
+LOCKED_DISHES = {
+    "English": ["🍲 Royal Seven-Vegetable Friday Couscous (PRO)", "🏺 Authentic Marrakchi Tanjia (PRO)", "🥣 Traditional Moroccan Harira Soup (PRO)"],
+    "Français": ["🍲 Couscous Royal aux Sept Légumes (PRO)", "🏺 Tanjia Marrakchie Authentique (PRO)", "🥣 Soupe Harira Marocaine (PRO)"],
+    "Español": ["🍲 Cuscús Real de Siete Verduras (PRO)", "🏺 Tanjia Auténtica de Marrakech (PRO)", "🥣 Sopa Harira Marroquí (PRO)"],
+    "العربية": ["🍲 الكسكس الملكي بالسبع خضار (PRO)", "🏺 الطنجية المراكشية الأصيلة (PRO)", "🥣 الحريرة المغربية التقليدية (PRO)"]
+}
 
-st.divider()
+async def generate_speech(text, voice, output_file):
+    communicate = edge_tts.Communicate(text, voice)
+    await communicate.save(output_file)
 
-# --- CUSTOM TOURIST QUESTION (1 Free Question for Visitors) ---
-st.subheader("💬 Ask the Moroccan Chef Anything")
+def play_audio_button(text, voice, key, label):
+    if st.button(f"🎧 {label}", key=f"btn_{key}"):
+        audio_path = os.path.join(BASE_DIR, f"temp_{key}.mp3")
+        try:
+            asyncio.run(generate_speech(text, voice, audio_path))
+            with open(audio_path, "rb") as f:
+                st.audio(f.read(), format="audio/mp3", autoplay=True)
+        except Exception as e:
+            st.error(f"Audio error: {e}")
 
-if not st.session_state.authenticated:
-    remaining = max(0, 1 - st.session_state.free_questions_used)
-    st.caption(f"🎁 Free Preview Mode: You have **{remaining} free custom question** remaining to test the AI Chef.")
-
-user_question = st.text_input(
-    "Ask about any Moroccan dish, spice (like Ras el Hanout), or restaurant menu item:",
-    placeholder="e.g., How do I make Chicken Pastilla? Or Beef Tagine with Prunes?"
-)
-
-if st.button("Generate Interactive Recipe", type="primary", use_container_width=True) and user_question.strip():
-    if st.session_state.authenticated or st.session_state.free_questions_used < 1:
-        if not st.session_state.authenticated:
-            st.session_state.free_questions_used += 1
-        st.session_state.current_title = f"Chef's Guide: {user_question.strip()}"
-        generate_structured_recipe(user_question.strip(), dish_id="custom")
-    else:
-        st.session_state.current_recipe_data = None
-        show_upgrade_prompt("You've used your free sample question!")
-
-# --- DISPLAY INTERACTIVE OUTPUT ---
-if st.session_state.current_recipe_data:
-    recipe = st.session_state.current_recipe_data
-    dish_id = st.session_state.current_dish_id
-    
+with st.sidebar:
+    st.markdown("<span class='starter-badge'>🫖 STARTER EDITION</span>", unsafe_allow_html=True)
+    st.title("🇲🇦 Sahrawi Tea Guide")
+    selected_lang = st.selectbox("🌍 Choose Language / اختر اللغة", list(LANGUAGES.keys()))
     st.divider()
-    st.markdown(f"## 🍽️ {st.session_state.current_title}")
     
-    # 0. Single Merged Cooking Video (20s covering Steps 1 to 4)
-    single_video_path = os.path.join(BASE_DIR, "videos", f"{dish_id}.mp4")
-    if os.path.exists(single_video_path):
-        st.markdown("### 🎬 Watch the Full Preparation Video")
-        st.video(single_video_path, autoplay=True, loop=True, muted=True)
-    
-    # 1. Cultural Story & Audio Intro
-    st.markdown("### 📜 Cultural Story & Insider Tip")
-    if st.session_state.intro_audio:
-        st.audio(st.session_state.intro_audio, format="audio/mp3")
-    
-    story_html = f"<div class='dish-card'><p>{recipe.get('cultural_story', '')}</p>"
-    if recipe.get("pronunciation_and_tip"):
-        story_html += f"<p><strong>💡 Chef's Tip:</strong> {recipe.get('pronunciation_and_tip')}</p>"
-    story_html += "</div>"
-    st.markdown(story_html, unsafe_allow_html=True)
-    
-    # 2. Ingredients
-    ingredients = recipe.get("ingredients", [])
-    if ingredients:
-        st.markdown("### 🧺 Authentic Ingredients")
-        ing_cols = st.columns(2)
-        for i, item in enumerate(ingredients):
-            ing_cols[i % 2].markdown(f"- {item}")
-    
-    # 3. Interactive Step-by-Step Preparation with Individual Step Audio
-    steps = recipe.get("steps", [])
-    if steps:
-        st.markdown("### 👨‍🍳 Step-by-Step Preparation Guide")
-        for idx_step, step in enumerate(steps):
-            s_num = step.get("step_number", idx_step + 1)
-            s_title = step.get("step_title", f"Step {s_num}")
-            s_text = step.get("instruction", "")
+    menu_options = [f"✅ {TEA_DATA['name'][selected_lang]}"] + LOCKED_DISHES[selected_lang]
+    selected_menu = st.radio("🍽️ Menu / القائمة:", menu_options)
+    st.divider()
+    st.caption("💡 Switch languages anytime to translate text, voice narration, and video subtitles (CC).")
+
+lang_cfg = LANGUAGES[selected_lang]
+voice_name = lang_cfg["voice"]
+
+st.markdown("""
+<div class="main-header">
+    <h1>🫖 Moroccan Culinary & Sahrawi Tea AI Guide</h1>
+    <p>Authentic Traditions, Interactive Step-by-Step Video & Voice Hospitality Experience</p>
+</div>
+""", unsafe_allow_html=True)
+
+if selected_menu.startswith("✅"):
+    st.header(TEA_DATA["name"][selected_lang])
+    col_meta1, col_meta2 = st.columns(2)
+    with col_meta1:
+        st.markdown(f"**📍 Origin:** {TEA_DATA['region']}")
+    with col_meta2:
+        st.markdown(f"**⏱️ Preparation Time:** {TEA_DATA['prep_time']}")
+
+    col_img, col_vid = st.columns([1, 1.3])
+    with col_img:
+        if os.path.exists(TEA_DATA["image"]):
+            st.image(TEA_DATA["image"], use_container_width=True)
+        else:
+            st.warning(f"Image placeholder: {TEA_DATA['image']}")
+
+    with col_vid:
+        if os.path.exists(TEA_DATA["video"]):
+            # Load all available VTT subtitles so user can switch CC inside video player too
+            subs_dict = {}
+            for l_name, l_info in LANGUAGES.items():
+                vtt_file = os.path.join(BASE_DIR, "videos", f"tea_{l_info['code']}.vtt")
+                if os.path.exists(vtt_file):
+                    subs_dict[l_name] = vtt_file
             
+            # Put currently selected language subtitle first so it activates by default
+            ordered_subs = {}
+            if selected_lang in subs_dict:
+                ordered_subs[selected_lang] = subs_dict[selected_lang]
+            for k, v in subs_dict.items():
+                if k not in ordered_subs:
+                    ordered_subs[k] = v
+
+            if ordered_subs:
+                st.video(TEA_DATA["video"], subtitles=ordered_subs)
+            else:
+                st.video(TEA_DATA["video"])
+        else:
+            st.info(f"🎥 Place your tea video at `{TEA_DATA['video']}` to display it here.")
+
+    st.subheader(lang_cfg["story_title"])
+    st.write(TEA_DATA["story"][selected_lang])
+    play_audio_button(TEA_DATA["story"][selected_lang], voice_name, f"tea_story_{lang_cfg['code']}", lang_cfg["listen_label"])
+
+    st.divider()
+
+    col_ing, col_steps = st.columns([1, 2])
+    with col_ing:
+        st.subheader(lang_cfg["ing_title"])
+        for item in TEA_DATA["ingredients"][selected_lang]:
+            st.markdown(f"- {item}")
+
+    with col_steps:
+        st.subheader(lang_cfg["steps_title"])
+        for idx, step in enumerate(TEA_DATA["steps"][selected_lang], 1):
             st.markdown(f"""
-            <div class='step-card'>
-                <span class='step-badge'>STEP {s_num}</span>
-                <h4>{s_title}</h4>
-                <p>{s_text}</p>
+            <div class="step-card">
+                <div class="step-title">{step['title']}</div>
+                <div>{step['desc']}</div>
             </div>
             """, unsafe_allow_html=True)
-            
-            # Step Audio Button / Player
-            audio_key = f"{dish_id}_step_{s_num}"
-            if audio_key not in st.session_state.step_audios:
-                if st.button(f"🎧 Listen to Step {s_num}", key=f"play_{audio_key}"):
-                    step_speech = f"Step {s_num}. {s_title}. {s_text}"
-                    st.session_state.step_audios[audio_key] = asyncio.run(synthesize_natural_voice(step_speech))
-                    st.rerun()
+            play_audio_button(f"{step['title']}. {step['desc']}", voice_name, f"tea_step_{idx}_{lang_cfg['code']}", f"{lang_cfg['listen_label']} {idx}")
+
+    st.divider()
+    st.subheader(lang_cfg["chat_title"])
+    user_prompt = st.chat_input(lang_cfg["chat_placeholder"])
+    if user_prompt:
+        with st.chat_message("user"):
+            st.write(user_prompt)
+        with st.chat_message("assistant"):
+            if not client:
+                st.warning("⚠️ Please configure `GROQ_API_KEY` in Streamlit Secrets to activate the live AI Tea Master.")
             else:
-                st.audio(st.session_state.step_audios[audio_key], format="audio/mp3")
-
-    if not st.session_state.authenticated:
-        show_upgrade_prompt("Enjoyed the Interactive Preview? Unlock all Moroccan Classics & Unlimited Questions!")
-
-st.markdown("---")
-st.caption("© Moroccan Culinary AI Guide • Crafted for Travelers & Food Lovers")
+                with st.spinner("Brewing answer..."):
+                    try:
+                        chat_completion = client.chat.completions.create(
+                            messages=[
+                                {"role": "system", "content": f"You are a warm Moroccan Sahrawi tea master. Answer clearly and concisely in {selected_lang}."},
+                                {"role": "user", "content": user_prompt}
+                            ],
+                            model="llama-3.3-70b-versatile",
+                            temperature=0.6,
+                            max_tokens=350
+                        )
+                        reply = chat_completion.choices[0].message.content
+                        st.write(reply)
+                        play_audio_button(reply, voice_name, f"ai_reply_{lang_cfg['code']}", lang_cfg["listen_label"])
+                    except Exception as e:
+                        st.error(f"AI Error: {e}")
+else:
+    st.markdown(f"""
+    <div class="locked-card">
+        <h2>{lang_cfg['upgrade_title']}</h2>
+        <p style="font-size:1.1rem; color:#495057; margin: 1rem 0;">{lang_cfg['upgrade_desc']}</p>
+    </div>
+    """, unsafe_allow_html=True)
