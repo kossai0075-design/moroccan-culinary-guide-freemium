@@ -5,7 +5,7 @@ import edge_tts
 from groq import Groq
 
 st.set_page_config(
-    page_title="Sahrawi Mint Tea AI Guide — Developed by Hicham KOSSAI",
+    page_title="Sahrawi Mint Tea AI Guide",
     page_icon="🫖",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -209,6 +209,7 @@ st.markdown("""
 <div class="main-header">
     <h1>🫖 Moroccan Culinary & Sahrawi Tea AI Guide</h1>
     <p>Authentic Traditions, Interactive Step-by-Step Video & Voice Hospitality Experience</p>
+     <p>Developed by Professor Hciham KOSSAI  </p>
 </div>
 """, unsafe_allow_html=True)
 
