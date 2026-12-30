@@ -236,6 +236,7 @@ st.markdown("""
 <div class="main-header">
     <h1>🫖 Moroccan Culinary & Sahrawi Tea AI Guide</h1>
     <p>Authentic Traditions, Interactive Step-by-Step Video & Voice Hospitality Experience</p>
+    <p>Developed by Professor Hicham KOSSAI</p>
 </div>
 """, unsafe_allow_html=True)
 
