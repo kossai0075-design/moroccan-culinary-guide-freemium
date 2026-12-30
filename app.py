@@ -5,7 +5,7 @@ import edge_tts
 from groq import Groq
 
 st.set_page_config(
-    page_title="Sahrawi Mint Tea AI Guide",
+    page_title="Sahrawi Mint Tea AI Guide — Starter Edition",
     page_icon="🫖",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -47,6 +47,10 @@ st.markdown("""
         font-size: 1.15rem;
         margin-bottom: 0.4rem;
     }
+    .step-desc {
+        margin-bottom: 0.9rem;
+        line-height: 1.5;
+    }
     .locked-card {
         background-color: #f8f9fa;
         border: 2px dashed #adb5bd;
@@ -72,7 +76,7 @@ LANGUAGES = {
     "English": {
         "code": "en",
         "voice": "en-US-AndrewNeural",
-        "listen_label": "Listen to Step",
+        "listen_label": "Listen",
         "story_title": "📜 Cultural Heritage & Story",
         "ing_title": "🧺 Authentic Ingredients",
         "steps_title": "👨‍🍳 Step-by-Step Preparation",
@@ -84,7 +88,7 @@ LANGUAGES = {
     "Français": {
         "code": "fr",
         "voice": "fr-FR-HenriNeural",
-        "listen_label": "Écouter l'étape",
+        "listen_label": "Écouter",
         "story_title": "📜 Patrimoine Culturel & Histoire",
         "ing_title": "🧺 Ingrédients Authentiques",
         "steps_title": "👨‍🍳 Préparation Étape par Étape",
@@ -96,7 +100,7 @@ LANGUAGES = {
     "Español": {
         "code": "es",
         "voice": "es-ES-AlvaroNeural",
-        "listen_label": "Escuchar paso",
+        "listen_label": "Escuchar",
         "story_title": "📜 Patrimonio Cultural e Historia",
         "ing_title": "🧺 Ingredientes Auténticos",
         "steps_title": "👨‍🍳 Preparación Paso a Paso",
@@ -108,7 +112,7 @@ LANGUAGES = {
     "العربية": {
         "code": "ar",
         "voice": "ar-MA-JamalNeural",
-        "listen_label": "استمع للخطوة",
+        "listen_label": "استمع",
         "story_title": "📜 التراث الثقافي وقصة أتاي الصحراوي",
         "ing_title": "🧺 المكونات الأصيلة",
         "steps_title": "👨‍🍳 خطوات التحضير بالتفصيل",
@@ -129,7 +133,8 @@ TEA_DATA = {
     "region": "Southern Sahara & Guelmim-Oued Noun",
     "prep_time": "20 mins",
     "image": os.path.join(BASE_DIR, "images", "sahrawi_tea.png"),
-    "video": os.path.join(BASE_DIR, "videos", "tea.mp4"),
+    "video_part1": os.path.join(BASE_DIR, "videos", "tea_step1_2.mp4"),
+    "video_part2": os.path.join(BASE_DIR, "videos", "tea_step3_4.mp4"),
     "story": {
         "English": "In the Moroccan Sahara, preparing tea is a sacred ritual of peace, patience, and generosity governed by the three 'Jims': Jama'a (good company), Jamr (glowing embers), and Jarr (taking one's time). Three glasses are always served: the first is as gentle as life, the second as strong as love, and the third as sweet as death.",
         "Français": "Dans le Sahara marocain, la préparation du thé est un rituel sacré de paix, de patience et de générosité régi par les trois 'Jim' : Jama'a (la bonne compagnie), Jamr (les braises ardentes) et Jarr (prendre son temps). Trois verres sont toujours servis : le premier est doux comme la vie, le second fort comme l'amour, et le troisième sucré comme la mort.",
@@ -191,6 +196,28 @@ def play_audio_button(text, voice, key, label):
         except Exception as e:
             st.error(f"Audio error: {e}")
 
+def render_video_with_subs(video_path, vtt_prefix, current_lang):
+    if os.path.exists(video_path):
+        subs_dict = {}
+        for l_name, l_info in LANGUAGES.items():
+            vtt_file = os.path.join(BASE_DIR, "videos", f"{vtt_prefix}_{l_info['code']}.vtt")
+            if os.path.exists(vtt_file):
+                subs_dict[l_name] = vtt_file
+
+        ordered_subs = {}
+        if current_lang in subs_dict:
+            ordered_subs[current_lang] = subs_dict[current_lang]
+        for k, v in subs_dict.items():
+            if k not in ordered_subs:
+                ordered_subs[k] = v
+
+        if ordered_subs:
+            st.video(video_path, subtitles=ordered_subs)
+        else:
+            st.video(video_path)
+    else:
+        st.info(f"🎥 Place your video at `{video_path}` to display it here.")
+
 with st.sidebar:
     st.markdown("<span class='starter-badge'>🫖 STARTER EDITION</span>", unsafe_allow_html=True)
     st.title("🇲🇦 Sahrawi Tea Guide")
@@ -209,7 +236,6 @@ st.markdown("""
 <div class="main-header">
     <h1>🫖 Moroccan Culinary & Sahrawi Tea AI Guide</h1>
     <p>Authentic Traditions, Interactive Step-by-Step Video & Voice Hospitality Experience</p>
-     <p>Developed by Professor Hciham KOSSAI  </p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -221,40 +247,17 @@ if selected_menu.startswith("✅"):
     with col_meta2:
         st.markdown(f"**⏱️ Preparation Time:** {TEA_DATA['prep_time']}")
 
-    col_img, col_vid = st.columns([1, 1.3])
+    col_img, col_story = st.columns([1, 1.3])
     with col_img:
         if os.path.exists(TEA_DATA["image"]):
             st.image(TEA_DATA["image"], use_container_width=True)
         else:
             st.warning(f"Image placeholder: {TEA_DATA['image']}")
 
-    with col_vid:
-        if os.path.exists(TEA_DATA["video"]):
-            # Load all available VTT subtitles so user can switch CC inside video player too
-            subs_dict = {}
-            for l_name, l_info in LANGUAGES.items():
-                vtt_file = os.path.join(BASE_DIR, "videos", f"tea_{l_info['code']}.vtt")
-                if os.path.exists(vtt_file):
-                    subs_dict[l_name] = vtt_file
-            
-            # Put currently selected language subtitle first so it activates by default
-            ordered_subs = {}
-            if selected_lang in subs_dict:
-                ordered_subs[selected_lang] = subs_dict[selected_lang]
-            for k, v in subs_dict.items():
-                if k not in ordered_subs:
-                    ordered_subs[k] = v
-
-            if ordered_subs:
-                st.video(TEA_DATA["video"], subtitles=ordered_subs)
-            else:
-                st.video(TEA_DATA["video"])
-        else:
-            st.info(f"🎥 Place your tea video at `{TEA_DATA['video']}` to display it here.")
-
-    st.subheader(lang_cfg["story_title"])
-    st.write(TEA_DATA["story"][selected_lang])
-    play_audio_button(TEA_DATA["story"][selected_lang], voice_name, f"tea_story_{lang_cfg['code']}", lang_cfg["listen_label"])
+    with col_story:
+        st.subheader(lang_cfg["story_title"])
+        st.write(TEA_DATA["story"][selected_lang])
+        play_audio_button(TEA_DATA["story"][selected_lang], voice_name, f"tea_story_{lang_cfg['code']}", lang_cfg["listen_label"])
 
     st.divider()
 
@@ -266,14 +269,37 @@ if selected_menu.startswith("✅"):
 
     with col_steps:
         st.subheader(lang_cfg["steps_title"])
-        for idx, step in enumerate(TEA_DATA["steps"][selected_lang], 1):
-            st.markdown(f"""
-            <div class="step-card">
-                <div class="step-title">{step['title']}</div>
-                <div>{step['desc']}</div>
-            </div>
-            """, unsafe_allow_html=True)
-            play_audio_button(f"{step['title']}. {step['desc']}", voice_name, f"tea_step_{idx}_{lang_cfg['code']}", f"{lang_cfg['listen_label']} {idx}")
+        steps_list = TEA_DATA["steps"][selected_lang]
+
+        # --- GROUP 1: STEP 1 & STEP 2 + VIDEO 1 ---
+        st.markdown(f"""
+        <div class="step-card">
+            <div class="step-title">{steps_list[0]['title']}</div>
+            <div class="step-desc">{steps_list[0]['desc']}</div>
+            <div class="step-title">{steps_list[1]['title']}</div>
+            <div>{steps_list[1]['desc']}</div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        combined_text_1 = f"{steps_list[0]['title']}. {steps_list[0]['desc']} {steps_list[1]['title']}. {steps_list[1]['desc']}"
+        play_audio_button(combined_text_1, voice_name, f"tea_steps_1_2_{lang_cfg['code']}", f"{lang_cfg['listen_label']} (1 & 2)")
+        render_video_with_subs(TEA_DATA["video_part1"], "tea_step1_2", selected_lang)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+
+        # --- GROUP 2: STEP 3 & STEP 4 + VIDEO 2 ---
+        st.markdown(f"""
+        <div class="step-card">
+            <div class="step-title">{steps_list[2]['title']}</div>
+            <div class="step-desc">{steps_list[2]['desc']}</div>
+            <div class="step-title">{steps_list[3]['title']}</div>
+            <div>{steps_list[3]['desc']}</div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        combined_text_2 = f"{steps_list[2]['title']}. {steps_list[2]['desc']} {steps_list[3]['title']}. {steps_list[3]['desc']}"
+        play_audio_button(combined_text_2, voice_name, f"tea_steps_3_4_{lang_cfg['code']}", f"{lang_cfg['listen_label']} (3 & 4)")
+        render_video_with_subs(TEA_DATA["video_part2"], "tea_step3_4", selected_lang)
 
     st.divider()
     st.subheader(lang_cfg["chat_title"])
