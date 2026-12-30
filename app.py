@@ -5,7 +5,7 @@ import edge_tts
 from groq import Groq
 
 st.set_page_config(
-    page_title="Sahrawi Mint Tea AI Guide — Starter Edition",
+    page_title="Sahrawi Mint Tea AI Guide — Developed by Hicham KOSSAI",
     page_icon="🫖",
     layout="wide",
     initial_sidebar_state="expanded"
