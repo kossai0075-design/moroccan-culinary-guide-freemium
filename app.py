@@ -5,6 +5,7 @@ import edge_tts
 import requests
 import hashlib
 import hmac
+import time
 from groq import Groq
 from streamlit_cookies_controller import CookieController
 
@@ -49,8 +50,10 @@ def is_valid_lifetime_token(token: str) -> bool:
     expected = hmac.new(TOKEN_SECRET, clean.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
     return hmac.compare_digest(sig, expected)
 
-# Automatically read saved lifetime cookie in the background
+# Read all cookies first so CookieController finishes initializing
+all_cookies = controller.getAll()
 saved_cookie_token = controller.get("sahrawi_tea_license_token")
+
 if not st.session_state.get("license_activated", False) and is_valid_lifetime_token(saved_cookie_token):
     st.session_state["license_activated"] = True
     st.session_state["active_license_key"] = saved_cookie_token.rsplit(":", 1)[0]
@@ -364,12 +367,17 @@ if not st.session_state.get("license_activated", False):
                     token = make_lifetime_token(entered_key)
                     st.session_state["license_activated"] = True
                     st.session_state["active_license_key"] = entered_key.strip()
-                    # Save persistent browser cookie silently for 10 years
                     controller.set("sahrawi_tea_license_token", token, max_age=315360000)
+                    time.sleep(1.0)
                     st.rerun()
                 else:
                     st.error(lang_cfg["lic_invalid"])
     st.stop()
+
+# Keep cookie refreshed whenever unlocked
+if st.session_state.get("active_license_key") and not is_valid_lifetime_token(saved_cookie_token):
+    token = make_lifetime_token(st.session_state["active_license_key"])
+    controller.set("sahrawi_tea_license_token", token, max_age=315360000)
 
 # --- UNLOCKED CONTENT ---
 if selected_menu and selected_menu.startswith("✅"):
