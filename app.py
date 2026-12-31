@@ -2,10 +2,11 @@ import streamlit as st
 import os
 import asyncio
 import edge_tts
+import requests
 from groq import Groq
 
 st.set_page_config(
-    page_title="Sahrawi Mint Tea AI Guide — Starter Edition",
+    page_title="Sahrawi Mint Tea AI Guide — Licensed Edition",
     page_icon="🫖",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -13,14 +14,22 @@ st.set_page_config(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# --- API & GUMROAD CONFIG ---
 api_key = None
 if "GROQ_API_KEY" in st.secrets:
     api_key = st.secrets["GROQ_API_KEY"]
 elif os.environ.get("GROQ_API_KEY"):
     api_key = os.environ.get("GROQ_API_KEY")
 
+GUMROAD_PRODUCT_ID = ""
+if "GUMROAD_PRODUCT_ID" in st.secrets:
+    GUMROAD_PRODUCT_ID = st.secrets["GUMROAD_PRODUCT_ID"]
+elif os.environ.get("GUMROAD_PRODUCT_ID"):
+    GUMROAD_PRODUCT_ID = os.environ.get("GUMROAD_PRODUCT_ID")
+
 client = Groq(api_key=api_key) if api_key else None
 
+# --- STYLING ---
 st.markdown("""
 <style>
     .main-header {
@@ -50,6 +59,17 @@ st.markdown("""
     .step-desc {
         margin-bottom: 0.9rem;
         line-height: 1.5;
+    }
+    .license-box {
+        background-color: #fdf8f2;
+        border: 2px solid #d4a373;
+        padding: 2.5rem;
+        border-radius: 15px;
+        max-width: 550px;
+        margin: 2rem auto;
+        text-align: center;
+        box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+        color: #2b2d42;
     }
     .locked-card {
         background-color: #f8f9fa;
@@ -82,8 +102,15 @@ LANGUAGES = {
         "steps_title": "👨‍🍳 Step-by-Step Preparation",
         "chat_title": "💬 Ask the Sahrawi Tea Master AI",
         "chat_placeholder": "Ask anything about Sahrawi tea etiquette or traditions...",
-        "upgrade_title": "🔒 Locked in Starter Edition — Unlock in Full Pro Edition ($17)",
-        "upgrade_desc": "Upgrade to the Full Pro Edition to unlock Royal Seven-Vegetable Friday Couscous, Marrakchi Tanjia, Traditional Harira Soup, HD videos for all dishes, and downloadable recipe cards!"
+        "upgrade_title": "🔒 Coming Soon — More Moroccan Culinary Guides",
+        "upgrade_desc": "Stay tuned for Royal Seven-Vegetable Friday Couscous, Authentic Marrakchi Tanjia, and Traditional Harira Soup!",
+        "lic_header": "🔑 Lifetime License Activation",
+        "lic_sub": "Enter the license key you received in your Gumroad receipt email to unlock lifetime access.",
+        "lic_placeholder": "Paste your Gumroad license key here (e.g. XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX)",
+        "lic_btn": "Activate Lifetime Access",
+        "lic_success": "✅ License verified! Lifetime access unlocked.",
+        "lic_used": "❌ This license key has already been activated on another device (One-time lifetime activation limit reached).",
+        "lic_invalid": "❌ Invalid or refunded license key. Please check your Gumroad receipt."
     },
     "Français": {
         "code": "fr",
@@ -94,8 +121,15 @@ LANGUAGES = {
         "steps_title": "👨‍🍳 Préparation Étape par Étape",
         "chat_title": "💬 Demandez au Maître du Thé Sahraoui IA",
         "chat_placeholder": "Posez vos questions sur le rituel du thé sahraoui...",
-        "upgrade_title": "🔒 Verrouillé dans l'édition Starter — Débloquez l'édition Pro (17$)",
-        "upgrade_desc": "Passez à l'édition Full Pro pour débloquer le Couscous Royal aux 7 Légumes, la Tanjia Marrakchie, la Harira traditionnelle, les vidéos HD et les fiches recettes téléchargeables !"
+        "upgrade_title": "🔒 Bientôt disponible — Autres Guides Culinaires Marocains",
+        "upgrade_desc": "Restez à l'écoute pour le Couscous Royal aux 7 Légumes, la Tanjia Marrakchie et la Soupe Harira !",
+        "lic_header": "🔑 Activation de Licence à Vie",
+        "lic_sub": "Entrez la clé de licence reçue dans votre e-mail de confirmation Gumroad pour débloquer l'accès à vie.",
+        "lic_placeholder": "Collez votre clé de licence Gumroad ici...",
+        "lic_btn": "Activer l'accès à vie",
+        "lic_success": "✅ Licence vérifiée ! Accès à vie débloqué.",
+        "lic_used": "❌ Cette clé de licence a déjà été activée (limite d'activation unique atteinte).",
+        "lic_invalid": "❌ Clé de licence invalide ou remboursée. Vérifiez votre reçu Gumroad."
     },
     "Español": {
         "code": "es",
@@ -106,8 +140,15 @@ LANGUAGES = {
         "steps_title": "👨‍🍳 Preparación Paso a Paso",
         "chat_title": "💬 Pregunta al Maestro del Té Saharaui IA",
         "chat_placeholder": "Pregunta sobre la ceremonia y tradición del té saharaui...",
-        "upgrade_title": "🔒 Bloqueado en la edición Starter — Desbloquea la edición Pro ($17)",
-        "upgrade_desc": "¡Actualiza a la edición Full Pro para desbloquear el Cuscús Real de 7 Verduras, la Tanjia de Marrakech, la sopa Harira tradicional, videos HD y tarjetas de recetas descargables!"
+        "upgrade_title": "🔒 Próximamente — Más Guías Culinarias Marroquíes",
+        "upgrade_desc": "¡Muy pronto: Cuscús Real de 7 Verduras, Tanjia de Marrakech y Sopa Harira Tradicional!",
+        "lic_header": "🔑 Activación de Licencia de por Vida",
+        "lic_sub": "Introduce la clave de licencia que recibiste en tu correo de Gumroad para desbloquear el acceso de por vida.",
+        "lic_placeholder": "Pega tu clave de licencia de Gumroad aquí...",
+        "lic_btn": "Activar acceso de por vida",
+        "lic_success": "✅ ¡Licencia verificada! Acceso de por vida desbloqueado.",
+        "lic_used": "❌ Esta clave de licencia ya ha sido activada (límite de activación única alcanzado).",
+        "lic_invalid": "❌ Clave de licencia inválida o reembolsada. Revisa tu recibo de Gumroad."
     },
     "العربية": {
         "code": "ar",
@@ -118,8 +159,15 @@ LANGUAGES = {
         "steps_title": "👨‍🍳 خطوات التحضير بالتفصيل",
         "chat_title": "💬 اسأل خبير أتاي الصحراوي الذكي",
         "chat_placeholder": "اسأل عن آداب وطقوس تحضير أتاي الصحراوي...",
-        "upgrade_title": "🔒 مقفل في النسخة الأساسية — افتح جميع الأطباق في النسخة الكاملة (17$)",
-        "upgrade_desc": "قم بالترقية إلى النسخة الكاملة (Full Pro Edition) لفتح الكسكس الملكي بالسبع خضار، الطنجية المراكشية، الحريرة التقليدية، الفيديوهات الكاملة، وبطاقات الوصفات القابلة للتحميل!"
+        "upgrade_title": "🔒 قريباً — أدلة الطبخ المغربي الأصيل",
+        "upgrade_desc": "ترقبوا قريباً: الكسكس الملكي بالسبع خضار، الطنجية المراكشية، والحريرة المغربية التقليدية!",
+        "lic_header": "🔑 تفعيل مفتاح الترخيص مدى الحياة",
+        "lic_sub": "أدخل مفتاح الترخيص الذي وصلك في رسالة الشراء من Gumroad لتفعيل التطبيق مدى الحياة.",
+        "lic_placeholder": "الصق مفتاح الترخيص هنا (مثال: XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX)",
+        "lic_btn": "تفعيل التطبيق مدى الحياة",
+        "lic_success": "✅ تم التحقق من المفتاح بنجاح! التطبيق مفعّل الآن مدى الحياة.",
+        "lic_used": "❌ هذا المفتاح تم استخدامه وتفعيله مسبقاً (مسموح بتفعيله مرة واحدة فقط).",
+        "lic_invalid": "❌ مفتاح الترخيص غير صحيح أو تم إلغاؤه. يرجى التأكد من رسالة Gumroad."
     }
 }
 
@@ -176,11 +224,56 @@ TEA_DATA = {
 }
 
 LOCKED_DISHES = {
-    "English": ["🍲 Royal Seven-Vegetable Friday Couscous (PRO)", "🏺 Authentic Marrakchi Tanjia (PRO)", "🥣 Traditional Moroccan Harira Soup (PRO)"],
-    "Français": ["🍲 Couscous Royal aux Sept Légumes (PRO)", "🏺 Tanjia Marrakchie Authentique (PRO)", "🥣 Soupe Harira Marocaine (PRO)"],
-    "Español": ["🍲 Cuscús Real de Siete Verduras (PRO)", "🏺 Tanjia Auténtica de Marrakech (PRO)", "🥣 Sopa Harira Marroquí (PRO)"],
-    "العربية": ["🍲 الكسكس الملكي بالسبع خضار (PRO)", "🏺 الطنجية المراكشية الأصيلة (PRO)", "🥣 الحريرة المغربية التقليدية (PRO)"]
+    "English": ["🍲 Royal Seven-Vegetable Friday Couscous (Coming Soon)", "🏺 Authentic Marrakchi Tanjia (Coming Soon)", "🥣 Traditional Moroccan Harira Soup (Coming Soon)"],
+    "Français": ["🍲 Couscous Royal aux Sept Légumes (Bientôt)", "🏺 Tanjia Marrakchie Authentique (Bientôt)", "🥣 Soupe Harira Marocaine (Bientôt)"],
+    "Español": ["🍲 Cuscús Real de Siete Verduras (Próximamente)", "🏺 Tanjia Auténtica de Marrakech (Próximamente)", "🥣 Sopa Harira Marroquí (Próximamente)"],
+    "العربية": ["🍲 الكسكس الملكي بالسبع خضار (قريباً)", "🏺 الطنجية المراكشية الأصيلة (قريباً)", "🥣 الحريرة المغربية التقليدية (قريباً)"]
 }
+
+# --- ONE-TIME LIFETIME LICENSE VERIFICATION ---
+def verify_gumroad_license_one_time(license_key: str):
+    """
+    Verifies a Gumroad license key and enforces ONE-TIME lifetime activation.
+    Uses increment_uses_count=True on Gumroad API so 'uses' increases on every activation.
+    If uses > 1, activation is rejected.
+    """
+    clean_key = license_key.strip()
+    if not clean_key:
+        return "invalid"
+
+    # Optional master test key for owner testing via Secrets
+    master_key = st.secrets.get("MASTER_TEST_KEY", "") if "MASTER_TEST_KEY" in st.secrets else ""
+    if master_key and clean_key == master_key:
+        return "valid"
+
+    if not GUMROAD_PRODUCT_ID:
+        st.error("⚠️ Developer Notice: Please set `GUMROAD_PRODUCT_ID` in Streamlit Secrets.")
+        return "invalid"
+
+    try:
+        response = requests.post(
+            "https://api.gumroad.com/v2/licenses/verify",
+            data={
+                "product_id": GUMROAD_PRODUCT_ID,
+                "license_key": clean_key,
+                "increment_uses_count": "true"
+            },
+            timeout=10
+        )
+        data = response.json()
+        if data.get("success"):
+            purchase = data.get("purchase", {})
+            if purchase.get("refunded") or purchase.get("chargebacked"):
+                return "invalid"
+            uses = data.get("uses", 1)
+            if uses > 1:
+                return "used"
+            return "valid"
+        else:
+            return "invalid"
+    except Exception as e:
+        st.error(f"Connection error during verification: {e}")
+        return "invalid"
 
 async def generate_speech(text, voice, output_file):
     communicate = edge_tts.Communicate(text, voice)
@@ -218,15 +311,22 @@ def render_video_with_subs(video_path, vtt_prefix, current_lang):
     else:
         st.info(f"🎥 Place your video at `{video_path}` to display it here.")
 
+# --- SIDEBAR ---
 with st.sidebar:
-    st.markdown("<span class='starter-badge'>🫖 STARTER EDITION</span>", unsafe_allow_html=True)
+    st.markdown("<span class='starter-badge'>🫖 OFFICIAL EDITION</span>", unsafe_allow_html=True)
     st.title("🇲🇦 Sahrawi Tea Guide")
     selected_lang = st.selectbox("🌍 Choose Language / اختر اللغة", list(LANGUAGES.keys()))
     st.divider()
-    
-    menu_options = [f"✅ {TEA_DATA['name'][selected_lang]}"] + LOCKED_DISHES[selected_lang]
-    selected_menu = st.radio("🍽️ Menu / القائمة:", menu_options)
-    st.divider()
+
+    if st.session_state.get("license_activated", False):
+        menu_options = [f"✅ {TEA_DATA['name'][selected_lang]}"] + LOCKED_DISHES[selected_lang]
+        selected_menu = st.radio("🍽️ Menu / القائمة:", menu_options)
+        st.divider()
+        st.success("🔓 Lifetime License Active")
+    else:
+        st.info("🔒 Locked — Please enter your Gumroad license key to unlock.")
+        selected_menu = None
+
     st.caption("💡 Switch languages anytime to translate text, voice narration, and video subtitles (CC).")
 
 lang_cfg = LANGUAGES[selected_lang]
@@ -234,14 +334,39 @@ voice_name = lang_cfg["voice"]
 
 st.markdown("""
 <div class="main-header">
-    <h1>🫖 Moroccan Culinary & Sahrawi Tea AI Guide</h1>
-    <p>Authentic Traditions, Interactive Step-by-Step Video & Voice Hospitality Experience</p>
-    <p>Developed by Professor Hicham KOSSAI</p>
-
+    <h1>🫖 Sahrawi Mint Tea AI Guide</h1>
+    <p>Authentic Desert Traditions, Step-by-Step Video & Interactive Voice Hospitality Experience</p>
 </div>
 """, unsafe_allow_html=True)
 
-if selected_menu.startswith("✅"):
+# --- LICENSE GATE ---
+if not st.session_state.get("license_activated", False):
+    st.markdown(f"""
+    <div class="license-box">
+        <h2>{lang_cfg['lic_header']}</h2>
+        <p style="color:#495057; margin-bottom:1.2rem;">{lang_cfg['lic_sub']}</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    col_spacer1, col_form, col_spacer2 = st.columns([1, 2, 1])
+    with col_form:
+        entered_key = st.text_input("License Key:", placeholder=lang_cfg["lic_placeholder"], label_visibility="collapsed")
+        if st.button(lang_cfg["lic_btn"], use_container_width=True, type="primary"):
+            with st.spinner("Verifying license key..."):
+                status = verify_gumroad_license_one_time(entered_key)
+                if status == "valid":
+                    st.session_state["license_activated"] = True
+                    st.session_state["active_license_key"] = entered_key.strip()
+                    st.success(lang_cfg["lic_success"])
+                    st.rerun()
+                elif status == "used":
+                    st.error(lang_cfg["lic_used"])
+                else:
+                    st.error(lang_cfg["lic_invalid"])
+    st.stop()
+
+# --- UNLOCKED CONTENT ---
+if selected_menu and selected_menu.startswith("✅"):
     st.header(TEA_DATA["name"][selected_lang])
     col_meta1, col_meta2 = st.columns(2)
     with col_meta1:
@@ -273,32 +398,32 @@ if selected_menu.startswith("✅"):
         st.subheader(lang_cfg["steps_title"])
         steps_list = TEA_DATA["steps"][selected_lang]
 
-        # --- GROUP 1: STEP 1 & STEP 2 + VIDEO 1 ---
+        # GROUP 1: STEP 1 & STEP 2 + VIDEO 1
         st.markdown(f"""
         <div class="step-card">
             <div class="step-title">{steps_list[0]['title']}</div>
             <div class="step-desc">{steps_list[0]['desc']}</div>
             <div class="step-title">{steps_list[1]['title']}</div>
-            <div>{steps_list[1]['desc']}</div>
+            <div class="step-desc" style="margin-bottom:0;">{steps_list[1]['desc']}</div>
         </div>
         """, unsafe_allow_html=True)
-        
+
         combined_text_1 = f"{steps_list[0]['title']}. {steps_list[0]['desc']} {steps_list[1]['title']}. {steps_list[1]['desc']}"
         play_audio_button(combined_text_1, voice_name, f"tea_steps_1_2_{lang_cfg['code']}", f"{lang_cfg['listen_label']} (1 & 2)")
         render_video_with_subs(TEA_DATA["video_part1"], "tea_step1_2", selected_lang)
 
         st.markdown("<br>", unsafe_allow_html=True)
 
-        # --- GROUP 2: STEP 3 & STEP 4 + VIDEO 2 ---
+        # GROUP 2: STEP 3 & STEP 4 + VIDEO 2
         st.markdown(f"""
         <div class="step-card">
             <div class="step-title">{steps_list[2]['title']}</div>
             <div class="step-desc">{steps_list[2]['desc']}</div>
             <div class="step-title">{steps_list[3]['title']}</div>
-            <div>{steps_list[3]['desc']}</div>
+            <div class="step-desc" style="margin-bottom:0;">{steps_list[3]['desc']}</div>
         </div>
         """, unsafe_allow_html=True)
-        
+
         combined_text_2 = f"{steps_list[2]['title']}. {steps_list[2]['desc']} {steps_list[3]['title']}. {steps_list[3]['desc']}"
         play_audio_button(combined_text_2, voice_name, f"tea_steps_3_4_{lang_cfg['code']}", f"{lang_cfg['listen_label']} (3 & 4)")
         render_video_with_subs(TEA_DATA["video_part2"], "tea_step3_4", selected_lang)
