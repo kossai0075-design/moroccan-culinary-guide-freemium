@@ -50,7 +50,7 @@ def is_valid_lifetime_token(token: str) -> bool:
     expected = hmac.new(TOKEN_SECRET, clean.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
     return hmac.compare_digest(sig, expected)
 
-# Read all cookies first so CookieController finishes initializing
+# Read all cookies first
 all_cookies = controller.getAll()
 saved_cookie_token = controller.get("sahrawi_tea_license_token")
 
@@ -349,8 +349,15 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# --- LICENSE GATE ---
+# --- LICENSE GATE WITH SILENT LOADING CHECK ---
 if not st.session_state.get("license_activated", False):
+    # Wait briefly on initial page load while browser cookies mount so the license box never flashes
+    if not st.session_state.get("cookie_checked_once", False):
+        st.session_state["cookie_checked_once"] = True
+        with st.spinner("🫖 Loading your guide..."):
+            time.sleep(0.6)
+            st.rerun()
+
     st.markdown(f"""
     <div class="license-box">
         <h2>{lang_cfg['lic_header']}</h2>
