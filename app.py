@@ -3,6 +3,8 @@ import os
 import asyncio
 import edge_tts
 import requests
+import hashlib
+import hmac
 from groq import Groq
 
 st.set_page_config(
@@ -27,7 +29,28 @@ if "GUMROAD_PRODUCT_ID" in st.secrets:
 elif os.environ.get("GUMROAD_PRODUCT_ID"):
     GUMROAD_PRODUCT_ID = os.environ.get("GUMROAD_PRODUCT_ID")
 
+TOKEN_SECRET = (GUMROAD_PRODUCT_ID or "sahrawi_tea_lifetime_secret_2026").encode("utf-8")
+
 client = Groq(api_key=api_key) if api_key else None
+
+# --- PERSISTENT LIFETIME TOKEN HELPERS ---
+def make_lifetime_token(license_key: str) -> str:
+    clean = license_key.strip()
+    sig = hmac.new(TOKEN_SECRET, clean.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return f"{clean}:{sig}"
+
+def is_valid_lifetime_token(token: str) -> bool:
+    if not token or ":" not in token:
+        return False
+    clean, sig = token.rsplit(":", 1)
+    expected = hmac.new(TOKEN_SECRET, clean.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return hmac.compare_digest(sig, expected)
+
+# Check URL query parameter (?token=...) so user stays unlocked forever after 1st activation
+url_token = st.query_params.get("token", "")
+if not st.session_state.get("license_activated", False) and is_valid_lifetime_token(url_token):
+    st.session_state["license_activated"] = True
+    st.session_state["active_license_key"] = url_token.rsplit(":", 1)[0]
 
 # --- STYLING ---
 st.markdown("""
@@ -104,13 +127,14 @@ LANGUAGES = {
         "chat_placeholder": "Ask anything about Sahrawi tea etiquette or traditions...",
         "upgrade_title": "🔒 Coming Soon — More Moroccan Culinary Guides",
         "upgrade_desc": "Stay tuned for Royal Seven-Vegetable Friday Couscous, Authentic Marrakchi Tanjia, and Traditional Harira Soup!",
-        "lic_header": "🔑 Lifetime License Activation",
-        "lic_sub": "Enter the license key you received in your Gumroad receipt email to unlock lifetime access.",
+        "lic_header": "🔑 One-Time Lifetime Activation",
+        "lic_sub": "Enter your Gumroad license key once. Bookmark the unlocked page afterwards to access it forever without re-entering your key.",
         "lic_placeholder": "Paste your Gumroad license key here (e.g. XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX)",
         "lic_btn": "Activate Lifetime Access",
-        "lic_success": "✅ License verified! Lifetime access unlocked.",
-        "lic_used": "❌ This license key has already been activated on another device (One-time lifetime activation limit reached).",
-        "lic_invalid": "❌ Invalid or refunded license key. Please check your Gumroad receipt."
+        "lic_success": "✅ License verified! Bookmark this page now for permanent lifetime access.",
+        "lic_used": "❌ This license key was already activated once. Please open your bookmarked personal link.",
+        "lic_invalid": "❌ Invalid or refunded license key. Please check your Gumroad receipt.",
+        "bookmark_tip": "⭐ Tip: Bookmark this page (Ctrl+D / Add to Home Screen) so you never need to enter your key again!"
     },
     "Français": {
         "code": "fr",
@@ -123,13 +147,14 @@ LANGUAGES = {
         "chat_placeholder": "Posez vos questions sur le rituel du thé sahraoui...",
         "upgrade_title": "🔒 Bientôt disponible — Autres Guides Culinaires Marocains",
         "upgrade_desc": "Restez à l'écoute pour le Couscous Royal aux 7 Légumes, la Tanjia Marrakchie et la Soupe Harira !",
-        "lic_header": "🔑 Activation de Licence à Vie",
-        "lic_sub": "Entrez la clé de licence reçue dans votre e-mail de confirmation Gumroad pour débloquer l'accès à vie.",
+        "lic_header": "🔑 Activation Unique à Vie",
+        "lic_sub": "Entrez votre clé Gumroad une seule fois. Ajoutez ensuite la page débloquée à vos favoris pour y accéder à vie sans ressaisir la clé.",
         "lic_placeholder": "Collez votre clé de licence Gumroad ici...",
         "lic_btn": "Activer l'accès à vie",
-        "lic_success": "✅ Licence vérifiée ! Accès à vie débloqué.",
-        "lic_used": "❌ Cette clé de licence a déjà été activée (limite d'activation unique atteinte).",
-        "lic_invalid": "❌ Clé de licence invalide ou remboursée. Vérifiez votre reçu Gumroad."
+        "lic_success": "✅ Licence vérifiée ! Ajoutez cette page à vos favoris pour un accès permanent.",
+        "lic_used": "❌ Cette clé a déjà été activée une fois. Ouvrez votre lien personnel enregistré en favori.",
+        "lic_invalid": "❌ Clé de licence invalide ou remboursée. Vérifiez votre reçu Gumroad.",
+        "bookmark_tip": "⭐ Astuce : Ajoutez cette page à vos favoris pour ne plus jamais avoir à entrer votre clé !"
     },
     "Español": {
         "code": "es",
@@ -142,13 +167,14 @@ LANGUAGES = {
         "chat_placeholder": "Pregunta sobre la ceremonia y tradición del té saharaui...",
         "upgrade_title": "🔒 Próximamente — Más Guías Culinarias Marroquíes",
         "upgrade_desc": "¡Muy pronto: Cuscús Real de 7 Verduras, Tanjia de Marrakech y Sopa Harira Tradicional!",
-        "lic_header": "🔑 Activación de Licencia de por Vida",
-        "lic_sub": "Introduce la clave de licencia que recibiste en tu correo de Gumroad para desbloquear el acceso de por vida.",
+        "lic_header": "🔑 Activación Única de por Vida",
+        "lic_sub": "Introduce tu clave de Gumroad una sola vez. Guarda la página desbloqueada en favoritos para entrar siempre sin volver a pedir la clave.",
         "lic_placeholder": "Pega tu clave de licencia de Gumroad aquí...",
         "lic_btn": "Activar acceso de por vida",
-        "lic_success": "✅ ¡Licencia verificada! Acceso de por vida desbloqueado.",
-        "lic_used": "❌ Esta clave de licencia ya ha sido activada (límite de activación única alcanzado).",
-        "lic_invalid": "❌ Clave de licencia inválida o reembolsada. Revisa tu recibo de Gumroad."
+        "lic_success": "✅ ¡Licencia verificada! Guarda esta página en favoritos para acceso permanente.",
+        "lic_used": "❌ Esta clave ya fue activada una vez. Abre tu enlace personal guardado en favoritos.",
+        "lic_invalid": "❌ Clave de licencia inválida o reembolsada. Revisa tu recibo de Gumroad.",
+        "bookmark_tip": "⭐ Consejo: ¡Guarda esta página en favoritos para entrar siempre directamente sin clave!"
     },
     "العربية": {
         "code": "ar",
@@ -161,13 +187,14 @@ LANGUAGES = {
         "chat_placeholder": "اسأل عن آداب وطقوس تحضير أتاي الصحراوي...",
         "upgrade_title": "🔒 قريباً — أدلة الطبخ المغربي الأصيل",
         "upgrade_desc": "ترقبوا قريباً: الكسكس الملكي بالسبع خضار، الطنجية المراكشية، والحريرة المغربية التقليدية!",
-        "lic_header": "🔑 تفعيل مفتاح الترخيص مدى الحياة",
-        "lic_sub": "أدخل مفتاح الترخيص الذي وصلك في رسالة الشراء من Gumroad لتفعيل التطبيق مدى الحياة.",
+        "lic_header": "🔑 التفعيل لمرة واحدة مدى الحياة",
+        "lic_sub": "أدخل مفتاح Gumroad مرة واحدة فقط. بعد الفتح، احفظ الصفحة في المفضلة (Bookmark) لتدخل إليها دائماً بدون مفتاح.",
         "lic_placeholder": "الصق مفتاح الترخيص هنا (مثال: XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX)",
         "lic_btn": "تفعيل التطبيق مدى الحياة",
-        "lic_success": "✅ تم التحقق من المفتاح بنجاح! التطبيق مفعّل الآن مدى الحياة.",
-        "lic_used": "❌ هذا المفتاح تم استخدامه وتفعيله مسبقاً (مسموح بتفعيله مرة واحدة فقط).",
-        "lic_invalid": "❌ مفتاح الترخيص غير صحيح أو تم إلغاؤه. يرجى التأكد من رسالة Gumroad."
+        "lic_success": "✅ تم التفعيل بنجاح! احفظ هذه الصفحة الآن في المفضلة للدخول الدائم بدون مفتاح.",
+        "lic_used": "❌ هذا المفتاح تم تفعيله مرة واحدة من قبل. يرجى الدخول من رابطك الشخصي المحفوظ.",
+        "lic_invalid": "❌ مفتاح الترخيص غير صحيح أو تم إلغاؤه. يرجى التأكد من رسالة Gumroad.",
+        "bookmark_tip": "⭐ نصيحة: احفظ رابط هذه الصفحة في المفضلة أو الشاشة الرئيسية لهاتفك لتدخل دائماً مباشرة بدون مفتاح!"
     }
 }
 
@@ -230,18 +257,11 @@ LOCKED_DISHES = {
     "العربية": ["🍲 الكسكس الملكي بالسبع خضار (قريباً)", "🏺 الطنجية المراكشية الأصيلة (قريباً)", "🥣 الحريرة المغربية التقليدية (قريباً)"]
 }
 
-# --- ONE-TIME LIFETIME LICENSE VERIFICATION ---
 def verify_gumroad_license_one_time(license_key: str):
-    """
-    Verifies a Gumroad license key and enforces ONE-TIME lifetime activation.
-    Uses increment_uses_count=True on Gumroad API so 'uses' increases on every activation.
-    If uses > 1, activation is rejected.
-    """
     clean_key = license_key.strip()
     if not clean_key:
         return "invalid"
 
-    # Optional master test key for owner testing via Secrets
     master_key = st.secrets.get("MASTER_TEST_KEY", "") if "MASTER_TEST_KEY" in st.secrets else ""
     if master_key and clean_key == master_key:
         return "valid"
@@ -324,7 +344,7 @@ with st.sidebar:
         st.divider()
         st.success("🔓 Lifetime License Active")
     else:
-        st.info("🔒 Locked — Please enter your Gumroad license key to unlock.")
+        st.info("🔒 Locked — Please enter your Gumroad license key once to unlock.")
         selected_menu = None
 
     st.caption("💡 Switch languages anytime to translate text, voice narration, and video subtitles (CC).")
@@ -355,8 +375,10 @@ if not st.session_state.get("license_activated", False):
             with st.spinner("Verifying license key..."):
                 status = verify_gumroad_license_one_time(entered_key)
                 if status == "valid":
+                    token = make_lifetime_token(entered_key)
                     st.session_state["license_activated"] = True
                     st.session_state["active_license_key"] = entered_key.strip()
+                    st.query_params["token"] = token
                     st.success(lang_cfg["lic_success"])
                     st.rerun()
                 elif status == "used":
@@ -364,6 +386,12 @@ if not st.session_state.get("license_activated", False):
                 else:
                     st.error(lang_cfg["lic_invalid"])
     st.stop()
+
+# Ensure query_params keeps the token persistent even after language switches or reruns
+if st.session_state.get("active_license_key") and "token" not in st.query_params:
+    st.query_params["token"] = make_lifetime_token(st.session_state["active_license_key"])
+
+st.info(lang_cfg["bookmark_tip"])
 
 # --- UNLOCKED CONTENT ---
 if selected_menu and selected_menu.startswith("✅"):
