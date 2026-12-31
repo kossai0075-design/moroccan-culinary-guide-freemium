@@ -237,6 +237,7 @@ st.markdown("""
     <h1>🫖 Moroccan Culinary & Sahrawi Tea AI Guide</h1>
     <p>Authentic Traditions, Interactive Step-by-Step Video & Voice Hospitality Experience</p>
     <p>Developed by Professor Hicham KOSSAI</p>
+    <p>WhatsApp :(+212 6 73 91 35 04)/p>
 </div>
 """, unsafe_allow_html=True)
 
