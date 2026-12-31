@@ -2,3 +2,4 @@ streamlit
 edge-tts
 groq
 requests
+streamlit-cookies-controller
