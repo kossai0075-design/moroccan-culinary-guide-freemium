@@ -50,9 +50,9 @@ def is_valid_lifetime_token(token: str) -> bool:
     expected = hmac.new(TOKEN_SECRET, clean.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
     return hmac.compare_digest(sig, expected)
 
-# Read all cookies first
+# Safely read cookies (handles initial None return before browser mounts)
 all_cookies = controller.getAll()
-saved_cookie_token = controller.get("sahrawi_tea_license_token")
+saved_cookie_token = all_cookies.get("sahrawi_tea_license_token", "") if isinstance(all_cookies, dict) else ""
 
 if not st.session_state.get("license_activated", False) and is_valid_lifetime_token(saved_cookie_token):
     st.session_state["license_activated"] = True
@@ -351,11 +351,10 @@ st.markdown("""
 
 # --- LICENSE GATE WITH SILENT LOADING CHECK ---
 if not st.session_state.get("license_activated", False):
-    # Wait briefly on initial page load while browser cookies mount so the license box never flashes
-    if not st.session_state.get("cookie_checked_once", False):
+    if all_cookies is None and not st.session_state.get("cookie_checked_once", False):
         st.session_state["cookie_checked_once"] = True
         with st.spinner("🫖 Loading your guide..."):
-            time.sleep(0.6)
+            time.sleep(0.5)
             st.rerun()
 
     st.markdown(f"""
@@ -375,7 +374,7 @@ if not st.session_state.get("license_activated", False):
                     st.session_state["license_activated"] = True
                     st.session_state["active_license_key"] = entered_key.strip()
                     controller.set("sahrawi_tea_license_token", token, max_age=315360000)
-                    time.sleep(1.0)
+                    time.sleep(0.8)
                     st.rerun()
                 else:
                     st.error(lang_cfg["lic_invalid"])
