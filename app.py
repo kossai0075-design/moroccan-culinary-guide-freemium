@@ -344,7 +344,7 @@ voice_name = lang_cfg["voice"]
 
 st.markdown("""
 <div class="main-header">
-    <h1>🫖 Sahrawi Mint Tea AI Guide</h1>
+    <h1>🫖 Sahrawi Mint Tea AI Guide Developed by Professor Hicham KOSSAI</h1>
     <p>Authentic Desert Traditions, Step-by-Step Video & Interactive Voice Hospitality Experience</p>
 </div>
 """, unsafe_allow_html=True)
